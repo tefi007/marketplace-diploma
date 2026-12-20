@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 # После сна codespace перезапускаем сервисы вручную
 PGBIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | head -1)
 if [ -d "$HOME/pgdata" ] && [ -n "$PGBIN" ]; then
-  "$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432" start > /dev/null 2>&1 || true
+  "$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432 -k /tmp" start > /dev/null 2>&1 || true
 else
   sudo -n service postgresql start > /dev/null 2>&1 || true
 fi

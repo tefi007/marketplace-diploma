@@ -24,7 +24,7 @@ if [ ! -d "$HOME/pgdata" ]; then
   sudo -n service postgresql stop > /dev/null 2>&1 || true
   "$PGBIN/initdb" -D "$HOME/pgdata" -U postgres --auth=trust --encoding=UTF8
 fi
-"$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432" start > /dev/null 2>&1 || true
+"$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432 -k /tmp" start > /dev/null 2>&1 || true
 "$PGBIN/psql" -h localhost -U postgres -tc "SELECT 1 FROM pg_database WHERE datname='marketplace'" | grep -q 1 || \
   "$PGBIN/createdb" -h localhost -U postgres marketplace
 

@@ -33,9 +33,26 @@
 
 ## Запуск
 
+### Вариант 1. GitHub Codespaces (основной, ничего ставить не надо)
+
+1. Откройте репозиторий → кнопка **Code → Codespaces → Create codespace**.
+2. Codespace соберётся сам: поднимутся PostgreSQL и Metabase, создастся
+   дашборд. Заливка всей истории (~9,4 млн строк) идёт в фоне 30–60 минут:
+   дашборд работает сразу и наполняется по ходу.
+3. Вкладка **Ports**: порт 3000 (Metabase) → иконка глаза/замка →
+   **Port visibility → Public**. Ссылка вида
+   `https://xxxx-3000.app.github.dev` — её и отправляйте.
+4. Вход в Metabase: `tefi@example.com` / `Diploma2026!`. Запросы к базе —
+   через SQL-редактор Metabase (New → SQL query).
+
+### Вариант 2. Локально (Windows)
+
 ```bat
 pip install -r requirements.txt
 rem задать переменные окружения (см. .env.example)
 python src\backfill.py        :: первичная загрузка истории
 scheduler\install_task.bat  :: ежедневная загрузка в 7:00
+rem Metabase: скачать metabase.jar (нужна Java 21) и запустить
+java -jar metabase.jar        :: дашборд на http://localhost:3000
+python scripts\mb_bootstrap.py  :: автонастройка дашборда
 ```

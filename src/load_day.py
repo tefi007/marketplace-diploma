@@ -32,7 +32,8 @@ def load_day(date_str: str) -> int:
 
     rows = []
     for record in records:
-        seconds = record["purchase_time_as_seconds_from_midnight"]
+        # в данных встречаются значения за пределами суток — обрезаем
+        seconds = record["purchase_time_as_seconds_from_midnight"] % 86400
         rows.append((
             record["client_id"],
             record["gender"],

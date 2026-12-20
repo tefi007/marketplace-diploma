@@ -4,7 +4,12 @@ set -e
 cd "$(dirname "$0")/.."
 
 # После сна codespace перезапускаем сервисы вручную
-sudo service postgresql start > /dev/null 2>&1 || true
+PGBIN=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | head -1)
+if [ -d "$HOME/pgdata" ] && [ -n "$PGBIN" ]; then
+  "$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432" start > /dev/null 2>&1 || true
+else
+  sudo -n service postgresql start > /dev/null 2>&1 || true
+fi
 if ! curl -s -m 3 http://localhost:3000/api/health > /dev/null 2>&1; then
   echo "=== start: поднимаем Metabase ==="
   nohup java -Xmx2g -jar .metabase/metabase.jar > .metabase/metabase.log 2>&1 &

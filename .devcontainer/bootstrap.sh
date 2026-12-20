@@ -16,11 +16,17 @@ if ! command -v psql > /dev/null 2>&1; then
   sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
 fi
-sudo service postgresql start
-sleep 2
-sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
-sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='marketplace'" | grep -q 1 || \
-  sudo -u postgres createdb marketplace
+# Управление системным кластером требует root-пароля, которого нет в codespace.
+# Поэтому поднимаем собственный кластер в домашней папке — пользователь codespace
+# полностью его контролирует, авторизация trust (локальная разработка).
+PGBIN=$(ls -d /usr/lib/postgresql/*/bin | head -1)
+if [ ! -d "$HOME/pgdata" ]; then
+  sudo -n service postgresql stop > /dev/null 2>&1 || true
+  "$PGBIN/initdb" -D "$HOME/pgdata" -U postgres --auth=trust --encoding=UTF8
+fi
+"$PGBIN/pg_ctl" -D "$HOME/pgdata" -l "$HOME/pg.log" -o "-p 5432" start > /dev/null 2>&1 || true
+"$PGBIN/psql" -h localhost -U postgres -tc "SELECT 1 FROM pg_database WHERE datname='marketplace'" | grep -q 1 || \
+  "$PGBIN/createdb" -h localhost -U postgres marketplace
 
 echo "=== bootstrap: схема базы ==="
 python - <<'PY'

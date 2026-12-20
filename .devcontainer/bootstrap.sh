@@ -9,6 +9,10 @@ pip install -q -r requirements.txt
 
 echo "=== bootstrap: PostgreSQL ==="
 if ! command -v psql > /dev/null 2>&1; then
+  # В образе universal лежит сторонний репозиторий yarn с протухшим ключом —
+  # из-за него apt-get update падает. Отключаем сторонние репы и ставим из основных.
+  sudo mkdir -p /etc/apt/backup-sources
+  sudo mv /etc/apt/sources.list.d/*.list /etc/apt/backup-sources/ 2>/dev/null || true
   sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
 fi

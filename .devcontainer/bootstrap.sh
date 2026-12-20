@@ -7,6 +7,17 @@ cd "$(dirname "$0")/.."
 echo "=== bootstrap: python-зависимости ==="
 pip install -q -r requirements.txt
 
+echo "=== bootstrap: PostgreSQL ==="
+if ! command -v psql > /dev/null 2>&1; then
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
+fi
+sudo service postgresql start
+sleep 2
+sudo -u postgres psql -c "ALTER USER postgres PASSWORD 'postgres';"
+sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='marketplace'" | grep -q 1 || \
+  sudo -u postgres createdb marketplace
+
 echo "=== bootstrap: схема базы ==="
 python - <<'PY'
 import sys; sys.path.insert(0, "src")

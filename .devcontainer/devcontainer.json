@@ -4,10 +4,6 @@
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
       "version": "21"
-    },
-    "ghcr.io/devcontainers/features/postgres:1": {
-      "version": "16",
-      "password": "postgres"
     }
   },
   "containerEnv": {

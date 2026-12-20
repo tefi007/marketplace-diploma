@@ -31,21 +31,30 @@ def load_day(date_str: str) -> int:
         return 0
 
     rows = []
+    skipped = 0
     for record in records:
-        # в данных встречаются пустые значения и значения за пределами суток
-        raw_seconds = record.get("purchase_time_as_seconds_from_midnight") or 0
-        seconds = raw_seconds % 86400
-        rows.append((
-            record["client_id"],
-            record.get("gender"),
-            day,
-            dt.time(seconds // 3600, (seconds % 3600) // 60, seconds % 60),
-            record["product_id"],
-            record["quantity"],
-            record["price_per_item"],
-            record["discount_per_item"],
-            int(record["total_price"]),
-        ))
+        try:
+            # в данных встречаются пустые значения и значения
+            # за пределами суток — приводим всё к безопасному виду
+            raw_seconds = record.get("purchase_time_as_seconds_from_midnight") or 0
+            seconds = raw_seconds % 86400
+            rows.append((
+                int(record["client_id"]),
+                record.get("gender"),
+                day,
+                dt.time(seconds // 3600, (seconds % 3600) // 60, seconds % 60),
+                int(record["product_id"]),
+                int(record["quantity"]),
+                int(record["price_per_item"]),
+                int(record["discount_per_item"]),
+                int(record["total_price"]),
+            ))
+        except (TypeError, ValueError, KeyError):
+            # битые строки пропускаем, но считаем их
+            skipped += 1
+
+    if skipped:
+        print(f"  пропущено битых строк: {skipped}")
 
     with get_connection() as conn:
         with conn.cursor() as cursor:

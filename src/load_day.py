@@ -6,11 +6,15 @@
 
 import datetime as dt
 import sys
+from pathlib import Path
 
-sys.path.insert(0, __file__.rsplit("\\", 1)[0])
+sys.path.insert(0, str(Path(__file__).parent))
 
 from api_client import fetch_day
 from db import get_connection
+from log_setup import get_logger
+
+log = get_logger("load_day")
 
 INSERT_SQL = """
     INSERT INTO sales
@@ -27,7 +31,7 @@ def load_day(date_str: str) -> int:
     day = dt.date.fromisoformat(date_str)
     records = fetch_day(date_str)
     if not records:
-        print(f"{date_str}: данных нет, пропускаем")
+        log.info("%s: данных нет, пропускаем", date_str)
         return 0
 
     rows = []
@@ -54,13 +58,13 @@ def load_day(date_str: str) -> int:
             skipped += 1
 
     if skipped:
-        print(f"  пропущено битых строк: {skipped}")
+        log.warning("%s: пропущено битых строк: %d", date_str, skipped)
 
     with get_connection() as conn:
         with conn.cursor() as cursor:
             cursor.executemany(INSERT_SQL, rows)
 
-    print(f"{date_str}: загружено {len(rows)} строк")
+    log.info("%s: загружено %d строк", date_str, len(rows))
     return len(rows)
 
 

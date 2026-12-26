@@ -22,25 +22,48 @@ DB_CONFIG = {
     "password": os.getenv("DB_PASSWORD", "postgres"),
 }
 
+AVG_CHECK_SQL = """
+SELECT avg(чек) FROM (
+  SELECT sum(total_rub) AS чек
+  FROM v_sales
+  GROUP BY client_id, purchase_date
+) покупки
+""".strip()
+
+MONTHLY_SQL = """
+WITH месяцы AS (
+  SELECT date_trunc('month', purchase_date) AS месяц,
+         sum(total_rub) AS выручка
+  FROM v_sales
+  GROUP BY 1
+)
+SELECT месяц, выручка,
+       avg(выручка) OVER (ORDER BY месяц
+                          ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+         AS среднее_3_месяца
+FROM месяцы
+ORDER BY 1
+""".strip()
+
 CARDS = [
     {"name": "Выручка за всё время",
      "sql": "SELECT sum(total_rub) FROM v_sales",
-     "display": "scalar", "w": 4},
+     "display": "scalar", "w": 3},
     {"name": "Покупателей",
      "sql": "SELECT count(DISTINCT client_id) FROM v_sales",
-     "display": "scalar", "w": 4},
-    {"name": "Средняя сумма строки заказа",
-     "sql": "SELECT avg(total_rub) FROM v_sales",
-     "display": "scalar", "w": 4},
+     "display": "scalar", "w": 3},
+    {"name": "Средний чек",
+     "sql": AVG_CHECK_SQL,
+     "display": "scalar", "w": 3},
     {"name": "Средняя скидка в цене, %",
      "sql": ("SELECT 100.0*sum(discount_rub*quantity)"
              "/sum(price_rub*quantity) FROM v_sales"),
-     "display": "scalar", "w": 4},
-    {"name": "Выручка по месяцам",
-     "sql": ("SELECT date_trunc('month', purchase_date) AS месяц, "
-             "sum(total_rub) AS выручка FROM v_sales "
-             "GROUP BY 1 ORDER BY 1"),
-     "display": "line", "w": 12},
+     "display": "scalar", "w": 3},
+    {"name": "Выручка по месяцам и скользящее среднее (3 мес.)",
+     "sql": MONTHLY_SQL,
+     "display": "line", "w": 12,
+     "viz": {"graph.dimensions": ["месяц"],
+             "graph.metrics": ["выручка", "среднее_3_месяца"]}},
     {"name": "Активность по часам дня",
      "sql": ("SELECT extract(hour FROM purchase_time) AS час, "
              "sum(total_rub) AS выручка FROM v_sales "
@@ -55,6 +78,11 @@ CARDS = [
     {"name": "Топ-10 товаров по выручке",
      "sql": ("SELECT product_id AS товар, sum(total_rub) AS выручка "
              "FROM v_sales GROUP BY 1 ORDER BY 2 DESC LIMIT 10"),
+     "display": "bar", "w": 12,
+     "viz": {"graph.dimensions": ["товар"], "graph.metrics": ["выручка"]}},
+    {"name": "Антитоп-10 товаров (минимальная выручка)",
+     "sql": ("SELECT product_id AS товар, sum(total_rub) AS выручка "
+             "FROM v_sales GROUP BY 1 ORDER BY 2 ASC LIMIT 10"),
      "display": "bar", "w": 12,
      "viz": {"graph.dimensions": ["товар"], "graph.metrics": ["выручка"]}},
 ]
@@ -132,34 +160,52 @@ def main():
     dash = next((d for d in dashboards
                  if d["name"] == "Маркетплейс: оперативные метрики"), None)
     if dash is None:
-        cards = []
-        for spec in CARDS:
-            card = call("POST", "/api/card", {
-                "name": spec["name"],
-                "dataset_query": {"type": "native", "database": db_id,
-                                  "native": {"query": spec["sql"]}},
-                "display": spec["display"],
-                "visualization_settings": spec.get("viz", {}),
-            }, token=token)
-            cards.append((spec, card))
-            print("карточка:", spec["name"], card["id"])
         dash = call("POST", "/api/dashboard",
                     {"name": "Маркетплейс: оперативные метрики"},
                     token=token)
-        layout, col, row = [], 0, 0
-        for spec, card in cards:
-            h = 4 if spec["display"] == "scalar" else 8
-            layout.append({"id": card["id"], "card_id": card["id"],
-                           "row": row, "col": col,
-                           "size_x": spec["w"], "size_y": h})
-            col += spec["w"]
-            if col >= 12:
-                col, row = 0, row + h
-        call("PUT", f"/api/dashboard/{dash['id']}/cards",
-             {"cards": layout}, token=token)
-        print("дашборд собран, карточек:", len(layout))
-    else:
-        print("дашборд уже есть, id:", dash["id"])
+
+    # карточки, уже лежащие на дашборде: name -> card_id
+    existing = {}
+    dash_detail = call("GET", f"/api/dashboard/{dash['id']}", token=token)
+    for dc in dash_detail.get("dashcards", []):
+        if dc.get("card_id"):
+            c = call("GET", f"/api/card/{dc['card_id']}", token=token)
+            existing[c["name"]] = c["id"]
+
+    # старые названия, под которыми карточки могли быть созданы ранее
+    RENAMED = {"Средняя сумма строки заказа": "Средний чек"}
+
+    layout, col, row = [], 0, 0
+    for spec in CARDS:
+        card_id = existing.get(spec["name"])
+        if card_id is None:  # первая версия дашборда могла использовать старое имя
+            for old, new in RENAMED.items():
+                if new == spec["name"] and old in existing:
+                    card_id = existing.pop(old)
+                    break
+        payload = {
+            "name": spec["name"],
+            "dataset_query": {"type": "native", "database": db_id,
+                              "native": {"query": spec["sql"]}},
+            "display": spec["display"],
+            "visualization_settings": spec.get("viz", {}),
+        }
+        if card_id is None:
+            card_id = call("POST", "/api/card", payload, token=token)["id"]
+            print("карточка создана:", spec["name"], card_id)
+        else:
+            call("PUT", f"/api/card/{card_id}", payload, token=token)
+            print("карточка обновлена:", spec["name"], card_id)
+        h = 4 if spec["display"] == "scalar" else 8
+        layout.append({"id": card_id, "card_id": card_id,
+                       "row": row, "col": col,
+                       "size_x": spec["w"], "size_y": h})
+        col += spec["w"]
+        if col >= 12:
+            col, row = 0, row + h
+    call("PUT", f"/api/dashboard/{dash['id']}/cards",
+         {"cards": layout}, token=token)
+    print("дашборд собран, карточек:", len(layout))
 
     try:
         public = call("POST", f"/api/dashboard/{dash['id']}/public_link",

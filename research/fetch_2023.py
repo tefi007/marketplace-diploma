@@ -7,8 +7,9 @@
 import datetime as dt
 import sys
 import time
+from pathlib import Path
 
-sys.path.insert(0, __file__.rsplit("\\", 1)[0].rsplit("\\", 1)[0] + "\\src")
+sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 import pandas as pd
 from api_client import fetch_day
@@ -16,7 +17,7 @@ from api_client import fetch_day
 YEAR = 2023
 
 
-CACHE = __file__.rsplit("\\", 1)[0] + "\\sales_2023.pkl"
+CACHE = str(Path(__file__).parent / "sales_2023.pkl")
 
 
 def load_year(year: int = YEAR) -> pd.DataFrame:
@@ -61,5 +62,5 @@ def load_year(year: int = YEAR) -> pd.DataFrame:
 
 if __name__ == "__main__":
     df = load_year()
-    df.to_pickle(__file__.rsplit("\\", 1)[0] + "\\sales_2023.pkl")
+    df.to_pickle(CACHE)
     print(f"Готово: {len(df)} строк, выручка {df.total_rub.sum():,.0f} руб.")

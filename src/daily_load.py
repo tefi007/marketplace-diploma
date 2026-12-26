@@ -6,12 +6,16 @@
 
 import datetime as dt
 import sys
+from pathlib import Path
 
-sys.path.insert(0, __file__.rsplit("\\", 1)[0])
+sys.path.insert(0, str(Path(__file__).parent))
 
 from load_day import load_day
+from log_setup import get_logger
+
+log = get_logger("daily_load")
 
 if __name__ == "__main__":
     yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
-    print(f"Ежедневная загрузка за {yesterday}")
+    log.info("ежедневная загрузка за %s", yesterday)
     load_day(yesterday)

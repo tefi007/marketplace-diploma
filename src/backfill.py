@@ -8,11 +8,15 @@
 import datetime as dt
 import sys
 import time
+from pathlib import Path
 
-sys.path.insert(0, __file__.rsplit("\\", 1)[0])
+sys.path.insert(0, str(Path(__file__).parent))
 
 from db import get_connection
 from load_day import load_day
+from log_setup import get_logger
+
+log = get_logger("backfill")
 
 HISTORY_START = dt.date(2022, 1, 1)  # раньше этой даты данных нет
 PAUSE_SECONDS = 0.3                  # пауза между запросами, чтобы не долбить API
@@ -38,10 +42,12 @@ def backfill() -> None:
             continue
         load_day(day.isoformat())
         done += 1
+        if done % 30 == 0:
+            log.info("прогресс: добавлено %d дней", done)
         time.sleep(PAUSE_SECONDS)
 
-    print(f"\nГотово. Добавлено дней: {done}. Всего дней в базе: "
-          f"{len(days_already_loaded())}.")
+    log.info("готово. Добавлено дней: %d. Всего дней в базе: %d.",
+             done, len(days_already_loaded()))
 
 
 if __name__ == "__main__":

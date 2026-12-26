@@ -5,8 +5,14 @@
 API возвращает текст «Информация за более ранние периоды отсутствует».
 """
 
+import logging
 import time
+
 import requests
+
+from log_setup import get_logger
+
+log = get_logger("api_client")
 
 BASE_URL = "http://final-project.simulative.ru/data/"
 
@@ -38,7 +44,9 @@ def fetch_day(date_str: str) -> list[dict]:
 
         except requests.RequestException as error:
             last_error = error
-            print(f"  Попытка {attempt}/{MAX_RETRIES} за {date_str}: {error}")
+            log.warning("попытка %d/%d за %s: %s",
+                        attempt, MAX_RETRIES, date_str, error)
             time.sleep(RETRY_DELAY)
 
+    log.error("не удалось получить данные за %s: %s", date_str, last_error)
     raise RuntimeError(f"Не удалось получить данные за {date_str}: {last_error}")

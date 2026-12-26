@@ -12,6 +12,7 @@
 """
 
 import sys
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -21,7 +22,7 @@ import pandas as pd
 
 from fetch_2023 import load_year
 
-OUT = __file__.rsplit("\\", 1)[0] + "\\output\\"
+OUT = str(Path(__file__).parent / "output") + "\\"
 FIG_PARAMS = {"dpi": 150, "bbox_inches": "tight"}
 
 

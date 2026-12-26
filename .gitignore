@@ -4,4 +4,5 @@ __pycache__/
 _tmp_*
 .metabase/
 backfill.log
+logs/
 research/output/

@@ -7,13 +7,21 @@ cd "$(dirname "$0")/.."
 echo "=== bootstrap: python-зависимости ==="
 pip install -q -r requirements.txt
 
-echo "=== bootstrap: PostgreSQL ==="
-if ! command -v psql > /dev/null 2>&1; then
-  # В образе universal лежит сторонний репозиторий yarn с протухшим ключом —
-  # из-за него apt-get update падает. Отключаем сторонние репы и ставим из основных.
+echo "=== bootstrap: пакеты (Java, PostgreSQL) ==="
+# В образе universal лежит сторонний репозиторий yarn с протухшим ключом —
+# из-за него apt-get update падает. Отключаем сторонние репы и ставим из основных.
+need_apt=0
+command -v java > /dev/null 2>&1 || need_apt=1
+command -v psql > /dev/null 2>&1 || need_apt=1
+if [ "$need_apt" = "1" ]; then
   sudo mkdir -p /etc/apt/backup-sources
   sudo mv /etc/apt/sources.list.d/*.list /etc/apt/backup-sources/ 2>/dev/null || true
   sudo apt-get update -qq
+fi
+if ! command -v java > /dev/null 2>&1; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq default-jre-headless
+fi
+if ! command -v psql > /dev/null 2>&1; then
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq postgresql postgresql-contrib
 fi
 # Управление системным кластером требует root-пароля, которого нет в codespace.
